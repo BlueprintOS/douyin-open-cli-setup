@@ -5,7 +5,7 @@ import shlex
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox
+from tkinter import filedialog, font as tkfont, messagebox, ttk
 
 import cli_commands
 import cli_run
@@ -49,35 +49,46 @@ def open_workspace(root, cli_path, fonts, px, running, on_back) -> None:
 
     body = tk.Frame(frame, bg=BG)
     body.pack(fill="both", expand=True, padx=px(28), pady=px(16))
+    body.grid_columnconfigure(0, weight=0, minsize=px(112))
+    body.grid_columnconfigure(1, weight=0, minsize=px(148))
     body.grid_columnconfigure(2, weight=1)
     body.grid_rowconfigure(0, weight=1)
 
-    groups = _listbox(body, fonts, 12)
-    groups.grid(row=0, column=0, sticky="ns", padx=(0, px(12)))
-    commands = _listbox(body, fonts, 16)
-    commands.grid(row=0, column=1, sticky="ns", padx=(0, px(16)))
+    group_wrap, groups = _scrolling_list(body, fonts, px)
+    group_wrap.grid(row=0, column=0, sticky="nsew", padx=(0, px(12)))
+    command_wrap, commands = _scrolling_list(body, fonts, px)
+    command_wrap.grid(row=0, column=1, sticky="nsew", padx=(0, px(16)))
 
     detail = tk.Frame(body, bg=BG)
     detail.grid(row=0, column=2, sticky="nsew")
-    detail.grid_rowconfigure(5, weight=1)
+    detail.grid_rowconfigure(0, weight=1)
     detail.grid_columnconfigure(0, weight=1)
+
+    page_canvas = tk.Canvas(detail, bg=BG, highlightthickness=0, bd=0)
+    page_bar = tk.Scrollbar(
+        detail, command=page_canvas.yview, bg=CARD, troughcolor=BG, activebackground=LINE, width=max(px(10), 8),
+    )
+    page_canvas.configure(yscrollcommand=page_bar.set)
+    page_canvas.grid(row=0, column=0, sticky="nsew")
+    page = tk.Frame(page_canvas, bg=BG)
+    page_window = page_canvas.create_window((0, 0), window=page, anchor="nw")
 
     heading = tk.StringVar()
     summary = tk.StringVar()
     command_line = tk.StringVar()
-    tk.Label(detail, textvariable=heading, bg=BG, fg=CREAM, font=fonts["title"], anchor="w").grid(row=0, column=0, sticky="ew")
+    tk.Label(page, textvariable=heading, bg=BG, fg=CREAM, font=fonts["title"], anchor="w").pack(fill="x")
     tk.Label(
-        detail, textvariable=summary, bg=BG, fg=MUTED, font=fonts["body"],
-        anchor="w", justify="left", wraplength=px(560),
-    ).grid(row=1, column=0, sticky="ew", pady=(px(6), 0))
-    tk.Label(detail, textvariable=command_line, bg=BG, fg=DIM, font=fonts["small"], anchor="w").grid(
-        row=2, column=0, sticky="ew", pady=(px(4), px(12))
+        page, textvariable=summary, bg=BG, fg=MUTED, font=fonts["body"],
+        anchor="w", justify="left", wraplength=px(640),
+    ).pack(fill="x", pady=(px(6), 0))
+    tk.Label(page, textvariable=command_line, bg=BG, fg=DIM, font=fonts["small"], anchor="w").pack(
+        fill="x", pady=(px(4), px(12))
     )
 
-    form = tk.Frame(detail, bg=BG)
-    form.grid(row=3, column=0, sticky="ew")
-    buttons = tk.Frame(detail, bg=BG)
-    buttons.grid(row=4, column=0, sticky="w", pady=(px(14), px(8)))
+    form = tk.Frame(page, bg=BG)
+    form.pack(fill="x")
+    buttons = tk.Frame(page, bg=BG)
+    buttons.pack(anchor="w", pady=(px(14), px(8)))
     primary = _Pill(buttons, "执行", BUTTON, BUTTON_TEXT, fonts["body"], True, px, width=148)
     primary.pack(side="left")
     secondary = _Pill(buttons, "只预览", GHOST, CREAM, fonts["body"], False, px, width=148)
@@ -86,23 +97,30 @@ def open_workspace(root, cli_path, fonts, px, running, on_back) -> None:
     stop.pack(side="left", padx=(px(10), 0))
 
     output = tk.Text(
-        detail, bg="#161513", fg=CREAM, insertbackground=CREAM, relief="flat",
+        page, height=12, bg="#161513", fg=CREAM, insertbackground=CREAM, relief="flat",
         font=fonts["body"], wrap="word", highlightthickness=0, padx=px(14), pady=px(12),
     )
-    output.grid(row=5, column=0, sticky="nsew", pady=(px(8), 0))
-    visual = tk.Frame(detail, bg=BG)
-    canvas = tk.Canvas(visual, bg=BG, highlightthickness=0, bd=0)
-    inner = tk.Frame(canvas, bg=BG)
-    window_id = canvas.create_window((0, 0), window=inner, anchor="nw")
-    canvas.pack(fill="both", expand=True)
-    inner.bind("<Configure>", lambda _event: canvas.configure(scrollregion=canvas.bbox("all")))
-    canvas.bind("<Configure>", lambda event: canvas.itemconfigure(window_id, width=event.width))
+    results = tk.Frame(page, bg=BG)
 
-    def _wheel(event) -> None:
-        canvas.yview_scroll(int(-event.delta / 120), "units")
+    def _wheel_page(event):
+        current = event.widget
+        while current is not None and current != page_canvas:
+            if isinstance(current, (ttk.Treeview, tk.Text)):
+                first, last = current.yview()
+                if last - first < 0.995:
+                    current.yview_scroll(_wheel_units(event), "units")
+                    return "break"
+                break
+            current = getattr(current, "master", None)
+        page_canvas.yview_scroll(_wheel_units(event), "units")
+        return "break"
 
-    canvas.bind("<Enter>", lambda _event: canvas.bind_all("<MouseWheel>", _wheel))
-    canvas.bind("<Leave>", lambda _event: canvas.unbind_all("<MouseWheel>"))
+    def _bind_page_wheel(widget) -> None:
+        widget.bind("<MouseWheel>", _wheel_page)
+        widget.bind("<Button-4>", _wheel_page)
+        widget.bind("<Button-5>", _wheel_page)
+        for child in widget.winfo_children():
+            _bind_page_wheel(child)
 
     state = {
         "items": (),
@@ -114,8 +132,10 @@ def open_workspace(root, cli_path, fonts, px, running, on_back) -> None:
     }
 
     def write_output(text: str, image_path: str = "") -> None:
-        visual.grid_remove()
-        output.grid(row=5, column=0, sticky="nsew", pady=(px(8), 0))
+        results.pack_forget()
+        for child in results.winfo_children():
+            child.destroy()
+        output.pack(fill="x", pady=(px(8), 0))
         output.configure(state="normal")
         output.delete("1.0", "end")
         output.insert("1.0", text)
@@ -126,14 +146,15 @@ def open_workspace(root, cli_path, fonts, px, running, on_back) -> None:
             output.image_create("end", image=photo)
         output.configure(state="disabled")
         output.see("1.0")
+        _bind_page_wheel(output)
+        root.after_idle(_sync_page)
 
     def show_visual(blocks) -> None:
-        output.grid_remove()
-        visual.grid(row=5, column=0, sticky="nsew", pady=(px(8), 0))
-        result_view.render(inner, blocks, fonts, px)
-        canvas.update_idletasks()
-        canvas.configure(scrollregion=canvas.bbox("all"))
-        canvas.yview_moveto(0)
+        output.pack_forget()
+        results.pack(fill="x", pady=(px(8), px(16)))
+        result_view.render(results, blocks, fonts, px)
+        _bind_page_wheel(results)
+        root.after_idle(_reveal_results)
 
     def selected() -> cli_commands.Command:
         return state["items"][commands.curselection()[0]]
@@ -179,6 +200,8 @@ def open_workspace(root, cli_path, fonts, px, running, on_back) -> None:
             write_output("填写上面的内容后执行。留空的可选项不会传给命令。")
         if not state["busy"]:
             set_busy(False)
+        _bind_page_wheel(form)
+        root.after_idle(_sync_page)
 
     def on_group(_event=None) -> None:
         picked = groups.curselection()
@@ -193,6 +216,7 @@ def open_workspace(root, cli_path, fonts, px, running, on_back) -> None:
             commands.selection_set(0)
             commands.activate(0)
             show_command(items[0])
+        _fit_lists()
 
     def on_command(_event=None) -> None:
         if commands.curselection() and not state["busy"]:
@@ -267,6 +291,64 @@ def open_workspace(root, cli_path, fonts, px, running, on_back) -> None:
         frame.destroy()
         on_back()
 
+    def _fit_lists(_event=None) -> None:
+        if state.get("fitting"):
+            return
+        state["fitting"] = True
+        ready = False
+        try:
+            measure = tkfont.Font(font=fonts["body"])
+            line = max(measure.metrics("linespace"), 1)
+            char = max(measure.measure("0"), 1)
+            ready = True
+            for wrap, box in ((group_wrap, groups), (command_wrap, commands)):
+                if wrap.winfo_height() < line:
+                    ready = False
+                    continue
+                rows = max(wrap.winfo_height() // line, 6)
+                content = 8
+                for item in box.get(0, "end"):
+                    content = max(content, (measure.measure(item) + px(16)) // char + 1)
+                if int(box.cget("height")) != rows or int(box.cget("width")) != content:
+                    box.configure(height=rows, width=content)
+        finally:
+            state["fitting"] = False
+        if ready:
+            state["fit_tries"] = 0
+        elif state.get("fit_tries", 0) < 20:
+            state["fit_tries"] = state.get("fit_tries", 0) + 1
+            root.after(50, _fit_lists)
+
+    def _sync_page(_event=None) -> None:
+        if state.get("syncing"):
+            return
+        state["syncing"] = True
+        try:
+            page.update_idletasks()
+            page_canvas.itemconfigure(page_window, width=max(page_canvas.winfo_width(), 1))
+            page_canvas.configure(scrollregion=page_canvas.bbox("all") or (0, 0, 0, 0))
+            overflow = page.winfo_reqheight() > page_canvas.winfo_height() + 2
+            if overflow and not page_bar.winfo_ismapped():
+                page_bar.grid(row=0, column=1, sticky="ns")
+            elif not overflow and page_bar.winfo_ismapped():
+                page_bar.grid_remove()
+        finally:
+            state["syncing"] = False
+
+    def _reveal_results() -> None:
+        _sync_page()
+        total = max(page.winfo_reqheight(), 1)
+        if total <= page_canvas.winfo_height() + 2:
+            page_canvas.yview_moveto(0)
+        else:
+            page_canvas.yview_moveto(min(results.winfo_y() / total, 1))
+
+    body.bind("<Configure>", _fit_lists)
+    page.bind("<Configure>", _sync_page)
+    page_canvas.bind("<Configure>", _sync_page)
+    _bind_page_wheel(page_canvas)
+    _bind_page_wheel(page)
+
     for _group, title in cli_commands.GROUPS:
         groups.insert("end", title)
     groups.selection_set(0)
@@ -277,6 +359,7 @@ def open_workspace(root, cli_path, fonts, px, running, on_back) -> None:
     stop.configure_command(lambda: state["cancel"].stop() if state["cancel"] else None)
     back.configure_command(leave)
     on_group()
+    root.after_idle(_fit_lists)
 
 
 def _qr_photo(path: str, px):
@@ -295,12 +378,41 @@ def _qr_photo(path: str, px):
     return image
 
 
-def _listbox(parent, fonts, width: int) -> tk.Listbox:
-    return tk.Listbox(
-        parent, width=width, bg=CARD, fg=CREAM, selectbackground=LINE, selectforeground="#1a1916",
+def _scrolling_list(parent, fonts, px):
+    wrap = tk.Frame(parent, bg=CARD)
+    box = tk.Listbox(
+        wrap, bg=CARD, fg=CREAM, selectbackground=LINE, selectforeground="#1a1916",
         activestyle="none", highlightthickness=0, bd=0, relief="flat", exportselection=False,
         font=fonts["body"],
     )
+    bar = tk.Scrollbar(wrap, command=box.yview, bg=CARD, troughcolor=BG, activebackground=LINE, width=max(px(10), 8))
+
+    def show_bar(first, last) -> None:
+        bar.set(first, last)
+        if float(last) - float(first) >= 0.999:
+            bar.pack_forget()
+        elif not bar.winfo_ismapped():
+            bar.pack(side="right", fill="y")
+
+    box.configure(yscrollcommand=show_bar)
+    box.pack(side="left", fill="both", expand=True)
+
+    def wheel(event, target=box):
+        target.yview_scroll(_wheel_units(event), "units")
+        return "break"
+
+    box.bind("<MouseWheel>", wheel)
+    box.bind("<Button-4>", wheel)
+    box.bind("<Button-5>", wheel)
+    return wrap, box
+
+
+def _wheel_units(event) -> int:
+    if getattr(event, "num", None) == 4:
+        return -3
+    if getattr(event, "num", None) == 5:
+        return 3
+    return int(-event.delta / 120) or (-1 if event.delta > 0 else 1)
 
 
 def _add_field(form, field: cli_commands.Field, readers: list, fonts, px) -> None:

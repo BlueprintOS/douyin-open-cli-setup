@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import NamedTuple
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import font as tkfont, ttk
 
 
 class Block(NamedTuple):
@@ -117,6 +117,7 @@ LIST_TITLES = {
     "business_data": "搜索结果",
     "list": "列表",
     "items": "列表",
+    "result": "结果",
 }
 
 COMMAND_TITLES = {
@@ -158,7 +159,7 @@ _PREFERRED = (
 _HIDDEN = {
     "access_token", "refresh_token", "id_token", "client_secret", "token", "private_key",
     "voice_id", "voice_ids", "voice_type", "http_responses", "schema_version", "qr_image_path",
-    "raw", "curl",
+    "raw", "curl", "cover_width", "cover_height", "width", "height",
 }
 _BIZ = {
     "comment": "评论",
@@ -300,10 +301,10 @@ def _table(name: str, items: list) -> Block | None:
     for key in _PREFERRED:
         if any(key in row for row in projected):
             columns.append(key)
-    if len(columns) < 6:
+    if len(columns) < 4:
         for row in projected:
             for key in row:
-                if key not in columns:
+                if key not in columns and key in LABELS:
                     columns.append(key)
                 if len(columns) == 6:
                     break
@@ -464,11 +465,30 @@ def _render_card(parent, block: Block, fonts, px) -> None:
 
 def _render_table(parent, block: Block, fonts, px) -> None:
     tk.Label(parent, text=block.title, bg=_BG, fg=_MUTED, font=fonts["small"], anchor="w").pack(fill="x", pady=(0, px(6)))
+    holder = tk.Frame(parent, bg=_BG)
+    holder.pack(fill="both", expand=True, pady=(0, px(12)))
+    holder.grid_columnconfigure(0, weight=1)
+    holder.grid_rowconfigure(0, weight=1)
     columns = [f"c{index}" for index in range(len(block.columns))]
-    table = ttk.Treeview(parent, columns=columns, show="headings", style="Douyin.Treeview", height=min(max(len(block.rows), 1), 8))
-    for column, heading in zip(columns, block.columns):
+    table = ttk.Treeview(
+        holder, columns=columns, show="headings", style="Douyin.Treeview",
+        height=max(min(len(block.rows), 20), 1),
+    )
+    ybar = tk.Scrollbar(holder, command=table.yview, bg=_CARD, troughcolor=_BG, activebackground=_LINE, width=max(px(10), 8))
+    xbar = tk.Scrollbar(
+        holder, orient="horizontal", command=table.xview, bg=_CARD, troughcolor=_BG, activebackground=_LINE, width=max(px(10), 8),
+    )
+    table.configure(yscrollcommand=ybar.set, xscrollcommand=xbar.set)
+    measure = tkfont.Font(font=fonts["body"])
+    for index, (column, heading) in enumerate(zip(columns, block.columns)):
+        width = measure.measure(heading) + px(28)
+        for record in block.rows[:8]:
+            width = max(width, measure.measure(str(record[index])) + px(20))
+        width = min(max(width, px(88)), px(320))
         table.heading(column, text=heading)
-        table.column(column, width=px(120), anchor="w", stretch=True)
+        table.column(column, width=width, minwidth=px(72), anchor="w", stretch=index == 0)
     for record in block.rows:
         table.insert("", "end", values=record)
-    table.pack(fill="x", pady=(0, px(12)))
+    table.grid(row=0, column=0, sticky="nsew")
+    ybar.grid(row=0, column=1, sticky="ns")
+    xbar.grid(row=1, column=0, sticky="ew")
