@@ -1,12 +1,18 @@
 # 抖音运营助手
 
-给不需要自己输入命令的人使用。窗口可以安装、卸载抖音开放 CLI，也可以在安装完成后直接执行命令。Windows 可直接使用便携版；Linux 以及从源码运行时使用同一套 Python 程序。
+给需要使用抖音开放 CLI 的用户。窗口提供 CLI 的一键安装和卸载，也给 Agent 开发者提供测试和演示：安装完成后可以在页面上逐条试用命令，用卡片和表格直观看到每项功能返回什么。Windows 用户直接下载 Release 里的便携版；Linux 以及从源码运行时使用同一套 Python 程序。
+
+## 下载 Windows 便携版
+
+当前版本是 [v1.0.0](https://github.com/BlueprintOS/douyin-open-cli-setup/releases/tag/v1.0.0)。打开该页面，在 Assets 里点击 [douyin-assistant-windows-portable.zip](https://github.com/BlueprintOS/douyin-open-cli-setup/releases/download/v1.0.0/douyin-assistant-windows-portable.zip) 即可下载。以后的安装包也放在 [Releases](https://github.com/BlueprintOS/douyin-open-cli-setup/releases)，进入对应版本后点击其中的压缩包。
+
+下载后解压，双击文件夹里的「抖音运营助手.exe」。不需要安装 Python。要卸掉这个助手，先关闭窗口，再删除整个解压出来的文件夹。
 
 ## 窗口里可以做什么
 
-打开后先检查这台电脑。已经装好时，页面显示版本和路径。还没有安装时，页面停在「还没有安装」，要点击「安装」才会开始下载。
+打开后先检查这台电脑。已经装好时，页面显示版本和路径。还没有安装时，页面停在「还没有安装」，要点击「安装」才会开始下载。窗口里的「卸载抖音 CLI」负责一键卸载。
 
-安装完成后点击「开始使用」。命令按当前 CLI 分成这些组：
+安装完成后点击「开始使用」。这一页给 Agent 开发者做测试和演示：按功能选出命令、填入内容并执行，用中文说明、卡片或表格看清 CLI 实际能做什么。命令按当前 CLI 分成这些组：
 
 - 账号：扫码登录、登录状态、退出登录
 - 作品：查看、上传、投稿
@@ -26,17 +32,15 @@
 
 「卸载抖音 CLI」只删除官方默认位置的 CLI 及其带官方标记的配套 Skill，会先要求确认。助手本身还在。没有官方安装记录的文件会保留。
 
-## Windows 便携版
+## 自己打包 Windows 便携版
 
-不需要安装 Python。在项目目录生成文件夹：
+使用者请直接下载上一节 Release 里的压缩包。需要自己生成安装包时，在项目目录运行：
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build_windows.ps1
 ```
 
-生成结果在 `dist\抖音运营助手\`。把整个文件夹交给使用者，双击其中的 `抖音运营助手.exe`。同一文件夹里的 `使用说明.txt` 是给使用者的简要步骤。[抖音 CLI 官方安装指南](https://lf-aihub.douyinpic.com/obj/developer/douyin-open-cli/douyin-open-cli-installation-guide.md)
-
-要卸掉这个助手，先关闭窗口，再删除整个文件夹。
+生成结果在 `dist\抖音运营助手\`。发布时把这个文件夹打成压缩包，放到对应 GitHub Release 的 Assets 里，使用者从那里下载。同一文件夹里的 `使用说明.txt` 是给使用者的简要步骤。[抖音 CLI 官方安装指南](https://lf-aihub.douyinpic.com/obj/developer/douyin-open-cli/douyin-open-cli-installation-guide.md)
 
 ## 从源码运行
 
